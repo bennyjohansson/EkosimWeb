@@ -165,12 +165,22 @@ JWT_SECRET=<secret>
 
 ---
 
+For a deployment below a path, build the frontend with
+`VITE_BASE_PATH=/ekosim-app/ npm run build`. Router, assets, signup, login and
+simulation requests use that same prefix; the default remains `/`.
+The gateway must strip the prefix before forwarding to the frontend/API.
+Serve independent apps on separate browser origins. The shared-host pilot uses
+`https://35.226.113.17:8443/ekosim-app/`, with `CORS_ORIGIN` set to
+`https://35.226.113.17:8443`. API browser requests from other origins are denied;
+cross-origin cookies are not enabled. Authentication remains required by the
+existing protected routes.
+
 Public registration creates ordinary users in the server-configured default
 tenant. Requests for privileged roles or another tenant are rejected before
 creating an account. Administrative accounts require a separate trusted
 administrative process; the public signup form cannot create them.
 Run the signup boundary and readiness regressions with
-`cd api && node --test test/public-registration.test.js test/health.test.js`.
+`cd api && node --test test/public-registration.test.js test/health.test.js test/configured-origin.test.js`.
 
 **Part of the EkoSim Platform** - See also:
 
