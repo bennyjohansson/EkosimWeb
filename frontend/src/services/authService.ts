@@ -19,7 +19,7 @@ export class AuthService {
 
   constructor(config?: Partial<AuthConfig>) {
     this.config = {
-      baseURL: '', // Use relative URLs to leverage Vite proxy 
+      baseURL: import.meta.env.BASE_URL.replace(/\/$/, ''),
       apiPath: '/api/auth',
       tokenKey: 'ekosim_auth_token',
       userKey: 'ekosim_auth_user',

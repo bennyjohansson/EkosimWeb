@@ -19,7 +19,7 @@ export class AuthService {
 
   constructor(config?: Partial<AuthConfig>) {
     this.config = {
-      baseURL: '',
+      baseURL: import.meta.env.BASE_URL.replace(/\/$/, ''),
       apiPath: '/api/auth',
       tokenKey: 'auth_token',
       userKey: 'auth_user',

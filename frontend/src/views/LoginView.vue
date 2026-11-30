@@ -153,7 +153,7 @@ const handleRegister = async () => {
   
   try {
     // Register user via API (without country assignment)
-    const response = await fetch('/api/auth/register', {
+    const response = await fetch(`${import.meta.env.BASE_URL}api/auth/register`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'

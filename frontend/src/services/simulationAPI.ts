@@ -31,7 +31,7 @@ import { API_ENDPOINTS, SimulationAPIError } from '@/types/simulation'
 /**
  * HTTP client configuration
  */
-const API_BASE_URL = ''  // Use proxy in development, empty string for relative URLs
+const API_BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, '')
 const DEFAULT_TIMEOUT = 10000
 
 /**
