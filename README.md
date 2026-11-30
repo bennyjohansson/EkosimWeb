@@ -165,6 +165,13 @@ JWT_SECRET=<secret>
 
 ---
 
+Public registration creates ordinary users in the server-configured default
+tenant. Requests for privileged roles or another tenant are rejected before
+creating an account. Administrative accounts require a separate trusted
+administrative process; the public signup form cannot create them.
+Run the signup boundary and readiness regressions with
+`cd api && node --test test/public-registration.test.js test/health.test.js`.
+
 **Part of the EkoSim Platform** - See also:
 
 - [ekosim](../ekosim/README.md) - C++ simulation engine

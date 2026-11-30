@@ -70,8 +70,15 @@ class AuthRoutes {
           });
         }
 
-        // Get tenant ID (for multi-tenancy support)
-        const tenantId = req.headers['x-tenant-id'] || this.authConfig.database.defaultTenantId;
+        // Public registration cannot grant roles or select another tenant.
+        const tenantId = this.authConfig.database.defaultTenantId;
+        if ((role !== undefined && role !== 'user') ||
+            (req.headers['x-tenant-id'] !== undefined && req.headers['x-tenant-id'] !== tenantId)) {
+          return res.status(400).json({
+            success: false,
+            error: 'Public registration only supports ordinary users in this application'
+          });
+        }
 
         // Register user
         const user = await this.userService.registerUser({
@@ -79,7 +86,7 @@ class AuthRoutes {
           email,
           password,
           level: level || 'beginner',
-          role: role || 'user',
+          role: 'user',
           assignedCountry,
           tenantId
         });
