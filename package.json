@@ -4,6 +4,7 @@
   "description": "Unified development environment for EkoSim",
   "scripts": {
     "dev": "concurrently \"npm run dev:api\" \"npm run dev:frontend\"",
+    "test:security-deps": "node --test test/security-dependencies.test.cjs",
     "dev:api": "cd api && node server.js",
     "dev:frontend": "cd frontend && npm run dev",
     "build": "cd frontend && npm run build",
@@ -13,9 +14,9 @@
     "build:start": "npm run build && npm run start:prod"
   },
   "devDependencies": {
-    "concurrently": "^8.2.2"
+    "concurrently": "^9.2.5"
   },
   "dependencies": {
-    "axios": "^1.11.0"
+    "axios": "^1.22.0"
   }
 }
