@@ -60,10 +60,10 @@ GET    /ekosim/getHighScore/     # High scores
 
 ### Technology Stack
 
-- **Runtime**: Node.js 18+
+- **Runtime**: Node.js 22.22.2+ (tested on Node 22.24 and 24.24)
 - **Framework**: Express.js
 - **Authentication**: JWT + bcrypt
-- **Database**: PostgreSQL (primary) + SQLite (legacy)
+- **Database**: PostgreSQL (primary) + SQLite (compatibility mode)
 - **Security**: Rate limiting, CORS, input validation
 - **Port**: 3001 (API)
 
@@ -147,7 +147,7 @@ The API server automatically serves the built frontend in production mode.
 ## Database Integration
 
 - **PostgreSQL** (primary): User accounts, simulation state, time series data
-- **SQLite** (legacy): Being phased out, still used for backward compatibility
+- **SQLite** (compatibility mode): Still supported for deployments using SQLite
 
 ## Environment Variables
 

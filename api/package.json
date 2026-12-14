@@ -15,11 +15,12 @@
     "passport-google-oauth20": "^2.0.0",
     "passport-local": "^1.0.0",
     "pg": "8.16.3",
-    "sqlite3": "^5.1.7",
+    "sqlite3": "^6.0.1",
     "uuid": "^11.1.0"
   },
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
+    "test:sqlite-native": "node --test test/sqlite-native.test.js",
     "start": "node server.js"
   },
   "author": "Benny Johansson",
@@ -38,5 +39,14 @@
     "@types/passport": "^1.0.17",
     "@types/passport-google-oauth20": "^2.0.16",
     "@types/passport-local": "^1.0.38"
+  },
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "overrides": {
+    "tar": "^8.0.2",
+    "sqlite3": {
+      "node-gyp": "^13.2.0"
+    }
   }
 }
