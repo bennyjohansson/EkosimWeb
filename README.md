@@ -60,12 +60,26 @@ GET    /ekosim/getHighScore/     # High scores
 
 ### Technology Stack
 
-- **Runtime**: Node.js 22.22.2+ (tested on Node 22.24 and 24.24)
+- **Runtime**: Node.js 22.22.2+ on the 22 line or 24.15.0+ on the 24 line (tested on 22.24.0 and 24.24.0)
 - **Framework**: Express.js
 - **Authentication**: JWT + bcrypt
 - **Database**: PostgreSQL (primary) + SQLite (compatibility mode)
 - **Security**: Rate limiting, CORS, input validation
 - **Port**: 3001 (API)
+
+### Native SQLite compatibility
+
+The API retains both PostgreSQL and SQLite modes. The SQLite dependency uses
+patched tar 8 and node-gyp 13 for its optional native build fallback; the
+overrides are needed because the archived sqlite3 6.0.1 package still declares
+older build dependencies. CI checks prebuilt and source installs on Ubuntu
+with Node 22 and 24. It does not establish Alpine/musl compatibility.
+
+On macOS arm64 (Darwin 25.6), the prebuilt binding passed the synthetic smoke
+test, but a forced source build failed while compiling the vendored SQLite
+3.52.0 `version` header. Treat that source-build path as unverified. The current
+container Dockerfiles still use Node 20/18; [EkoSim-Infrastructure #17](https://github.com/bennyjohansson/EkoSim-Infrastructure/issues/17)
+tracks the required runtime alignment before building or deploying this change.
 
 ## Frontend (`frontend/`)
 

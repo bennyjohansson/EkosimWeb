@@ -35,8 +35,13 @@ jobs:
           cache: npm
           cache-dependency-path: api/package-lock.json
       - name: Install API dependencies
-        run: npm ci
+        run: npm ci --foreground-scripts
         env:
           npm_config_build_from_source: ${{ matrix.source_build }}
+      - name: Verify native source build artifacts
+        if: matrix.source_build == 'true'
+        run: test -f node_modules/sqlite3/build/config.gypi && test -d node_modules/sqlite3/build/Release/obj.target
+      - name: Record native dependency versions
+        run: npm ls sqlite3 node-gyp tar
       - name: Exercise SQLite CRUD and adapter loading
         run: npm run test:sqlite-native
