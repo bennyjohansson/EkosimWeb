@@ -4,7 +4,7 @@
  */
 
 const express = require('express');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const UserService = require('../services/UserService');
 
 class AuthRoutes {
