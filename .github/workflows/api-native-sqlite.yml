@@ -1,0 +1,47 @@
+name: API native SQLite compatibility
+
+on:
+  pull_request:
+    paths:
+      - 'api/**'
+      - '.github/workflows/api-native-sqlite.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'api/**'
+      - '.github/workflows/api-native-sqlite.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  sqlite-native:
+    name: 'Node ${{ matrix.node }} (source build: ${{ matrix.source_build }})'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.24.0', '24.24.0']
+        source_build: ['false', 'true']
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - name: Install API dependencies
+        run: npm ci --foreground-scripts
+        env:
+          npm_config_build_from_source: ${{ matrix.source_build }}
+      - name: Verify native source build artifacts
+        if: matrix.source_build == 'true'
+        run: test -f node_modules/sqlite3/build/config.gypi && test -d node_modules/sqlite3/build/Release/obj.target
+      - name: Record native dependency versions
+        run: npm ls sqlite3 node-gyp tar
+      - name: Exercise SQLite CRUD and adapter loading
+        run: npm run test:sqlite-native
