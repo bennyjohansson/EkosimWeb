@@ -76,14 +76,6 @@
           </p>
         </div>
         
-        <!-- Demo login for development -->
-        <div class="demo-section">
-          <hr class="divider">
-          <p class="demo-text">Development Mode</p>
-          <button @click="handleDemoLogin" class="demo-button">
-            🚀 Demo Login (Skip Authentication)
-          </button>
-        </div>
       </div>
     </div>
   </div>
@@ -191,20 +183,6 @@ const handleRegister = async () => {
   }
 }
 
-function handleDemoLogin() {
-  // Quick demo login for development
-  store.user = {
-    id: 'demo-user',
-    username: 'Demo User',
-    email: 'demo@ekosim.com',
-    level: 'expert',
-    createdAt: new Date().toISOString(),
-    lastLoginAt: new Date().toISOString()
-  }
-  
-  const redirect = router.currentRoute.value.query.redirect as string
-  router.push(redirect || '/dashboard')
-}
 </script>
 
 <style scoped>

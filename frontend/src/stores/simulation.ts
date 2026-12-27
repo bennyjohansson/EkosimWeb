@@ -729,12 +729,9 @@ export const useSimulationStore = defineStore('simulation', () => {
   async function initializeAuth() {
     try {
       const { authService } = await import('@/services/authService')
-      
-      if (authService.isAuthenticated()) {
-        user.value = authService.getCurrentUser()
-        console.log('✅ User restored from storage:', user.value?.email)
-      }
+      user.value = await authService.restoreSession()
     } catch (error) {
+      user.value = null
       console.error('Auth initialization error:', error)
     }
   }
