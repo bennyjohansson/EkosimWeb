@@ -68,7 +68,7 @@ class AuthMiddleware {
           });
         }
 
-        const countryCode = req.params.myCountry || req.query.country;
+        const countryCode = req.params.myCountry || req.params.cityName || req.query.country;
         
         if (!countryCode) {
           return res.status(400).json({
