@@ -104,6 +104,23 @@ export class AuthService {
     return !!(this.token && this.user)
   }
 
+  async restoreSession(): Promise<User | null> {
+    if (!this.token || !this.user) { this.clearAuthData(); return null }
+    try {
+      const response = await fetch(`${this.config.baseURL}${this.config.apiPath}/profile`, {
+        headers: this.getAuthHeaders()
+      })
+      if (!response.ok) { this.clearAuthData(); return null }
+      const result = await response.json()
+      if (!result.success || !result.data?.user) { this.clearAuthData(); return null }
+      this.user = result.data.user
+      localStorage.setItem(this.config.userKey, JSON.stringify(this.user))
+      return this.user
+    } catch {
+      return null // retain credentials during transient network failure, but do not authenticate this load
+    }
+  }
+
   /**
    * Get auth token
    */

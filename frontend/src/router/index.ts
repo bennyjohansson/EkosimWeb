@@ -57,16 +57,9 @@ const router = createRouter({
 
 // Route guards for authentication
 router.beforeEach(async (to, _from, next) => {
-  console.log('=== ROUTE GUARD ===')
-  console.log('Navigating to:', to.path)
-  console.log('Route meta:', to.meta)
-  
-  // Import store dynamically to avoid circular dependency
   const { useSimulationStore } = await import('@/stores/simulation')
   const store = useSimulationStore()
-  
-  console.log('User in store:', store.user)
-  console.log('Is authenticated:', store.isAuthenticated)
+  await store.initializeAuth()
   
   // Check if route requires authentication
   if (to.meta.requiresAuth) {
@@ -77,16 +70,12 @@ router.beforeEach(async (to, _from, next) => {
     } else {
       // Redirect to login with return path
       console.log('Route guard: Redirecting to login, not authenticated')
-      next({
-        name: 'Login',
-        query: { redirect: to.fullPath }
-      })
+      next({ name: 'Login', query: { redirect: to.fullPath } })
     }
   } else {
     console.log('Route does not require authentication, proceeding')
     next() // Route doesn't require auth, proceed
   }
-  console.log('=== END ROUTE GUARD ===')
 })
 
 export default router

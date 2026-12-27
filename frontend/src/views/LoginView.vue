@@ -76,14 +76,6 @@
           </p>
         </div>
         
-        <!-- Demo login for development -->
-        <div class="demo-section">
-          <hr class="divider">
-          <p class="demo-text">Development Mode</p>
-          <button @click="handleDemoLogin" class="demo-button">
-            🚀 Demo Login (Skip Authentication)
-          </button>
-        </div>
       </div>
     </div>
   </div>
@@ -99,8 +91,8 @@ const store = useSimulationStore()
 
 // Form state
 const isRegistering = ref(false)
-const email = ref('modern1758657141@example.com')
-const password = ref('password123')
+const email = ref('')
+const password = ref('')
 const username = ref('')
 const isLoading = ref(false)
 const error = ref('')
@@ -117,10 +109,6 @@ const toggleMode = () => {
     email.value = ''
     password.value = ''
     username.value = ''
-  } else {
-    // Reset to demo values for login
-    email.value = 'modern1758657141@example.com'
-    password.value = 'password123'
   }
 }
 
@@ -131,6 +119,8 @@ async function handleLogin() {
   
   try {
     await store.login(email.value, password.value)
+    await store.initializeAuth()
+    if (!store.isAuthenticated) throw new Error('Your session could not be verified. Please sign in again.')
     successMessage.value = 'Login successful! Redirecting...'
     
     setTimeout(() => {
@@ -140,6 +130,7 @@ async function handleLogin() {
     }, 1000)
     
   } catch (err: any) {
+    successMessage.value = ''
     error.value = err.message || 'Login failed'
   } finally {
     isLoading.value = false
@@ -191,20 +182,6 @@ const handleRegister = async () => {
   }
 }
 
-function handleDemoLogin() {
-  // Quick demo login for development
-  store.user = {
-    id: 'demo-user',
-    username: 'Demo User',
-    email: 'demo@ekosim.com',
-    level: 'expert',
-    createdAt: new Date().toISOString(),
-    lastLoginAt: new Date().toISOString()
-  }
-  
-  const redirect = router.currentRoute.value.query.redirect as string
-  router.push(redirect || '/dashboard')
-}
 </script>
 
 <style scoped>
