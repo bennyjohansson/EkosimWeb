@@ -63,13 +63,15 @@ GET    /ekosim/getHighScore/     # High scores
 - **Runtime**: Node.js 22.22.2+ on the 22 line or 24.15.0+ on the 24 line (tested on 22.24.0 and 24.24.0)
 - **Framework**: Express.js
 - **Authentication**: JWT + bcrypt
-- **Database**: PostgreSQL (primary) + SQLite (compatibility mode)
+- **Database**: PostgreSQL only; SQLite adapters remain for offline legacy tooling
 - **Security**: Rate limiting, CORS, input validation
 - **Port**: 3001 (API)
 
 ### Native SQLite compatibility
 
-The API retains both PostgreSQL and SQLite modes. The SQLite dependency uses
+The API server requires `DATABASE_TYPE=postgresql` (the default) and never opens
+SQLite; failed writes return an error instead of falling back. The SQLite
+adapters remain only for offline legacy tooling. Their dependency uses
 patched tar 8 and node-gyp 13 for its optional native build fallback; the
 overrides are needed because the archived sqlite3 6.0.1 package still declares
 older build dependencies. CI checks prebuilt and source installs on Ubuntu
@@ -161,7 +163,7 @@ The API server automatically serves the built frontend in production mode.
 ## Database Integration
 
 - **PostgreSQL** (primary): User accounts, simulation state, time series data
-- **SQLite** (compatibility mode): Still supported for deployments using SQLite
+- **SQLite**: Offline legacy tooling only; the API server refuses to start on it
 
 ## Environment Variables
 

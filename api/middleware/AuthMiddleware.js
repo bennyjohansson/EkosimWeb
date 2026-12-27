@@ -31,8 +31,17 @@ class AuthMiddleware {
           ? authHeader.slice(7) 
           : authHeader;
 
-        const decoded = jwt.verify(token, this.authConfig.jwt.secret);
-        
+        let decoded;
+        try {
+          decoded = jwt.verify(token, this.authConfig.jwt.secret);
+        } catch (error) {
+          console.error('Token verification failed:', error.message);
+          return res.status(401).json({
+            success: false,
+            error: 'Invalid or expired token'
+          });
+        }
+
         // Get full user details
         const user = await this.userService.getUserById(decoded.userId);
         if (!user) {
@@ -46,10 +55,18 @@ class AuthMiddleware {
         req.user = user;
         next();
       } catch (error) {
-        console.error('Token verification failed:', error.message);
-        return res.status(401).json({
+        if (error.message === 'User not found') {
+          return res.status(401).json({
+            success: false,
+            error: 'Invalid token: user not found'
+          });
+        }
+        // The token is fine but the user lookup failed: deny access without
+        // telling the client that its session is invalid.
+        console.error('User lookup failed:', error.message);
+        return res.status(503).json({
           success: false,
-          error: 'Invalid or expired token'
+          error: 'Authentication service unavailable'
         });
       }
     };

@@ -20,7 +20,7 @@
     "uuid": "^11.1.1"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test test/*.test.js",
     "test:sqlite-native": "node --test test/sqlite-native.test.js",
     "start": "node server.js"
   },

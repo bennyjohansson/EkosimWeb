@@ -1,11 +1,18 @@
 /**
- * Database configuration for EkoSim migration
- * Controls whether to use SQLite or PostgreSQL
+ * Database configuration for EkoSim
+ * PostgreSQL is the live data store. 'sqlite' is only for reading legacy files
+ * offline and must be requested explicitly; any other value is an error, so a
+ * typo cannot silently select SQLite.
  */
+
+const type = process.env.DATABASE_TYPE || 'postgresql';
+if (type !== 'postgresql' && type !== 'sqlite') {
+  throw new Error(`Unsupported DATABASE_TYPE '${type}': use 'postgresql'`);
+}
 
 const databaseConfig = {
   // Database type: 'sqlite' or 'postgresql'
-  type: process.env.DATABASE_TYPE || 'postgresql',
+  type,
   
   // SQLite configuration
   sqlite: {
