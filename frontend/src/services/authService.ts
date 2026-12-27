@@ -84,6 +84,25 @@ export class AuthService {
   }
 
   /**
+   * Sign in with a token from the shared login. `password` connects an existing EkoSim account.
+   */
+  async sharedLogin(accessToken: string, password?: string): Promise<AuthResponse> {
+    try {
+      const response = await fetch(`${this.config.baseURL}${this.config.apiPath}/shared-login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accessToken, password })
+      })
+      const data = await response.json()
+      if (!data.success) return { success: false, error: data.error, code: data.code }
+      this.setAuthData(data.data.token, data.data.user)
+      return { success: true, user: data.data.user, token: data.data.token }
+    } catch {
+      return { success: false, error: 'Could not connect. Please try again.' }
+    }
+  }
+
+  /**
    * Logout user
    */
   logout(): void {

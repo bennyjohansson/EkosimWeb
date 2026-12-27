@@ -6,9 +6,11 @@
 const express = require('express');
 const { rateLimit } = require('express-rate-limit');
 const UserService = require('../services/UserService');
+const { createSharedLogin } = require('../config/sharedLogin');
 
 class AuthRoutes {
-  constructor(authConfig) {
+  constructor(authConfig, sharedLogin = createSharedLogin()) {
+    this.sharedLogin = sharedLogin;
     this.router = express.Router();
     this.userService = new UserService(authConfig);
     this.authConfig = authConfig;
@@ -184,6 +186,65 @@ class AuthRoutes {
           success: false,
           error: 'Invalid email or password'
         });
+      }
+    });
+
+    // GET /api/auth/shared-login - Public settings the login page needs
+    this.router.get('/shared-login', (req, res) => {
+      const { url, publishableKey } = this.sharedLogin || {};
+      res.json({ success: true, data: this.sharedLogin ? { enabled: true, url, publishableKey } : { enabled: false } });
+    });
+
+    // POST /api/auth/shared-login - Exchange a verified shared login for an EkoSim token
+    this.router.post('/shared-login', async (req, res) => {
+      if (!this.sharedLogin) {
+        return res.status(404).json({ success: false, error: 'Shared login is not available' });
+      }
+      const { accessToken, password } = req.body;
+      let identity;
+      try {
+        identity = this.sharedLogin.verify(accessToken);
+      } catch (error) {
+        console.warn('Shared login rejected:', error.message);
+        return res.status(401).json({ success: false, error: 'Sign-in could not be verified. Please try again.' });
+      }
+      try {
+        const tenantId = this.authConfig.database.defaultTenantId;
+        const user = await this.userService.loginWithIdentity(
+          identity, typeof password === 'string' ? password : '', tenantId
+        );
+        res.json({
+          success: true,
+          message: 'Login successful',
+          data: {
+            user: {
+              id: user.id,
+              username: user.username,
+              email: user.email,
+              level: user.level,
+              createdAt: user.createdAt,
+              lastLoginAt: user.lastLoginAt
+            },
+            token: this.userService.generateToken(user, tenantId)
+          }
+        });
+      } catch (error) {
+        if (error.code === 'LINK_REQUIRED') {
+          return res.status(409).json({
+            success: false,
+            code: error.code,
+            error: 'An EkoSim account already uses this email. Enter its password once to connect it.'
+          });
+        }
+        if (error.code === 'INVALID_PASSWORD' || error.code === 'INACTIVE') {
+          return res.status(403).json({
+            success: false,
+            code: error.code,
+            error: error.code === 'INACTIVE' ? 'This account is not active.' : 'Wrong password for the existing EkoSim account.'
+          });
+        }
+        console.error('Shared login error:', error.message);
+        res.status(500).json({ success: false, error: 'Sign-in failed. Please try again.' });
       }
     });
 

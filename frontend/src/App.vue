@@ -1,6 +1,6 @@
 <template>
   <div id="app">
-    <header class="app-header">
+    <header v-if="route.name !== 'Login'" class="app-header">
       <h1>🏛️ EkoSim - Economic Simulation Dashboard</h1>
       <nav class="app-nav">
         <router-link to="/" class="nav-link">Dashboard</router-link>
@@ -25,12 +25,12 @@
       </nav>
     </header>
     
-    <main class="app-main">
+    <main :class="{ 'app-main': route.name !== 'Login' }">
       <!-- Vue Router will render views here -->
       <router-view />
     </main>
     
-    <footer class="app-footer">
+    <footer v-if="route.name !== 'Login'" class="app-footer">
       <p>EkoSim v2.0 - Modern Economic Simulation Platform</p>
     </footer>
   </div>
@@ -38,10 +38,11 @@
 
 <script setup lang="ts">
 import { onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useSimulationStore } from '@/stores/simulation'
 
 const router = useRouter()
+const route = useRoute()
 const store = useSimulationStore()
 
 // Initialize authentication on app startup

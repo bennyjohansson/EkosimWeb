@@ -202,3 +202,17 @@ Run the signup boundary and readiness regressions with
 
 - [ekosim](../ekosim/README.md) - C++ simulation engine
 - [EkoSim-Infrastructure](../EkoSim-Infrastructure/README.md) - Docker orchestration
+
+## Shared Google login (optional)
+
+The API offers "Continue with Google" when all three values are set. They are public values from the
+Supabase project that handles the login; no secret is needed.
+
+- `SHARED_LOGIN_URL`: the project address, for example `https://<project-ref>.supabase.co`.
+- `SHARED_LOGIN_PUBLISHABLE_KEY`: the project's publishable key.
+- `SHARED_LOGIN_JWKS`: the content of `<url>/auth/v1/.well-known/jwks.json`. The API runs without
+  internet access, so update this if the project rotates its signing key. Password login still works
+  if it is out of date.
+
+The project must allow `https://<host><base path>login` as a redirect URL. EkoSim keeps its own users,
+roles and tokens. An existing account is connected by entering its password once.
