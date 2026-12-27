@@ -4,9 +4,17 @@ require('dotenv').config({ path: '.env' }); // Local legacy/.env
 require('dotenv').config({ path: '../../EkoSim-Infrastructure/.env' }); // Shared Infrastructure config
 require('dotenv').config({ path: '../.env', override: false }); // Parent EkoWeb/.env (if exists)
 
+const databaseConfig = require('./config/database');
+if (databaseConfig.type !== 'postgresql') {
+    // Writes always go to PostgreSQL, so serving reads from SQLite would split
+    // the live data across two stores.
+    console.error('❌ The API requires DATABASE_TYPE=postgresql; SQLite is for offline legacy tooling only');
+    process.exit(1);
+}
+
 var express = require('express');
 var app = express();
-require('./services/HealthService').registerHealthRoutes(app, require('./config/database'));
+require('./services/HealthService').registerHealthRoutes(app, databaseConfig);
 // Health check endpoint for Docker
 app.get('/health', (req, res) => {
     res.status(200).json({
@@ -16,8 +24,8 @@ app.get('/health', (req, res) => {
     });
 });
 
-let DBFunctions = require('./DBConnection')
-const sqlite3 = require('sqlite3').verbose();
+const { createPool, createSimulationWriter } = require('./DBConnection');
+const { registerSimulationWrites } = require('./routes/simulationWrites');
 const path = require('path');
 
 // Simulation service for database operations
@@ -99,73 +107,10 @@ app.use('/ekosim', SimulationAccess.requireCountryAccess(authMiddleware));
 app.use('/api/simulation', SimulationAccess.requireAuthentication(authMiddleware));
 app.use('/api/simulation', SimulationAccess.requireCountryAccess(authMiddleware));
 
-app.put('/ekosim/put/:myCountry',
-    authMiddleware ? authMiddleware.requireWriteAccess() : (req, res, next) => next(),
-    async function (req, res) {
-
-        var ParameterID = req.body.PARAMETER;
-        var value = req.body.VALUE;
-
-        var myPath = '../../ekosim/myDB/';
-        var myCountry = req.params.myCountry; // //
-        var myDatabase = myPath.concat(myCountry);
-        myDatabase = myDatabase.concat('.db');
-
-        //console.log(value);
-        //console.log(ParameterID);
-
-
-        if (!value || value === "") {
-            res.status(500).send({ error: "Provide value" });
-        }
-        else {
-            var idFound = false;
-
-        }
-
-        // Update both SQLite (for web charts) and PostgreSQL (for simulation)
-        DBFunctions.insertFunction(myDatabase, ParameterID, value);
-        await DBFunctions.insertParameterPG(myCountry, ParameterID, value);
-        
-        res.send('Parameter ' + ParameterID + ' updated to value ' + value + ' in both SQLite and PostgreSQL');
-
-    });
-
-app.put('/ekosim/putCompanyParameter/:myCountry',
-    authMiddleware ? authMiddleware.requireWriteAccess() : (req, res, next) => next(),
-    async function (req, res) {
-
-        var ParameterID = req.body.PARAMETER;
-        var value = req.body.VALUE;
-
-        var myPath = '../../ekosim/myDB/';
-        var myCountry = req.params.myCountry; // //
-        var myDatabase = myPath.concat(myCountry);
-        myDatabase = myDatabase.concat('.db');
-
-        var myCompany = req.query.myCompany;
-
-
-        //console.log(value);
-        //console.log(ParameterID);
-
-
-        if (!value || value === "") {
-            res.status(500).send({ error: "Provide value" });
-        }
-        else {
-            var idFound = false;
-
-        }
-
-        // Update both SQLite (for web charts) and PostgreSQL (for simulation)
-        await DBFunctions.insertCompanyParameterPG(myCountry, myCompany, ParameterID, value);
-        
-        res.send('Company parameter ' + ParameterID + ' updated to value ' + value + ' for ' + myCompany + ' in PostgreSQL');
-
-    });
-
-
+registerSimulationWrites(app, {
+    writer: createSimulationWriter(createPool()),
+    requireWriteAccess: authMiddleware.requireWriteAccess()
+});
 
 app.get('/ekosim/read/:myCountry',
     (req, res, next) => {
