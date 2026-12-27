@@ -159,10 +159,9 @@ app.put('/ekosim/putCompanyParameter/:myCountry',
         }
 
         // Update both SQLite (for web charts) and PostgreSQL (for simulation)
-        DBFunctions.insertCompanyParameter(myDatabase, myCompany, ParameterID, value);
         await DBFunctions.insertCompanyParameterPG(myCountry, myCompany, ParameterID, value);
         
-        res.send('Company parameter ' + ParameterID + ' updated to value ' + value + ' for ' + myCompany + ' in both SQLite and PostgreSQL');
+        res.send('Company parameter ' + ParameterID + ' updated to value ' + value + ' for ' + myCompany + ' in PostgreSQL');
 
     });
 

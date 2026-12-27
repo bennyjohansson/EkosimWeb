@@ -5,7 +5,6 @@
 
 const databaseConfig = require('../config/database');
 const PostgreSQLSimulationDatabase = require('../database/PostgreSQLSimulationDatabase');
-const SQLiteSimulationDatabase = require('../database/SQLiteSimulationDatabase');
 
 class SimulationService {
   constructor() {
@@ -29,6 +28,7 @@ class SimulationService {
         console.log('✅ PostgreSQL simulation database initialized');
       } else {
         console.log('🎮 Initializing SQLite simulation database...');
+        const SQLiteSimulationDatabase = require('../database/SQLiteSimulationDatabase');
         this.simulationDb = new SQLiteSimulationDatabase(databaseConfig.sqlite);
         await this.simulationDb.testConnection();
         console.log('✅ SQLite simulation database initialized');

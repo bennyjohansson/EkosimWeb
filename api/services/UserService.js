@@ -6,7 +6,6 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
-const UserDatabase = require('../database/UserDatabase');
 const PostgreSQLUserDatabase = require('../database/PostgreSQLUserDatabase');
 const databaseConfig = require('../config/database');
 
@@ -20,6 +19,7 @@ class UserService {
       this.userDb = new PostgreSQLUserDatabase(databaseConfig.postgresql);
     } else {
       console.log('🗃️ Using SQLite database');
+      const UserDatabase = require('../database/UserDatabase');
       this.userDb = new UserDatabase(authConfig.database.path);
     }
     
