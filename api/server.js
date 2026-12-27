@@ -41,6 +41,7 @@ function isValidCountry(countryName) {
 const AuthRoutes = require('./routes/auth');
 const { authConfig, validateAuthConfig } = require('./config/auth.js');
 const AuthMiddleware = require('./middleware/AuthMiddleware');
+const SimulationAccess = require('./middleware/SimulationAccess');
 
 // Initialize authentication system BEFORE route definitions
 let authMiddleware = null;
@@ -91,9 +92,14 @@ if (isProduction) {
 
 app.use(require('./middleware/ConfiguredOrigin')(authConfig.security.corsOrigin));
 
+// Every simulation API requires a verified session. Keep public health and
+// /api/auth routes outside these mounts; fail closed if auth did not initialize.
+app.use('/ekosim', SimulationAccess.requireAuthentication(authMiddleware));
+app.use('/ekosim', SimulationAccess.requireCountryAccess(authMiddleware));
+app.use('/api/simulation', SimulationAccess.requireAuthentication(authMiddleware));
+app.use('/api/simulation', SimulationAccess.requireCountryAccess(authMiddleware));
+
 app.put('/ekosim/put/:myCountry',
-    authMiddleware ? authMiddleware.verifyToken() : (req, res, next) => next(),
-    authMiddleware ? authMiddleware.requireCountryAccess() : (req, res, next) => next(),
     authMiddleware ? authMiddleware.requireWriteAccess() : (req, res, next) => next(),
     async function (req, res) {
 
@@ -126,8 +132,6 @@ app.put('/ekosim/put/:myCountry',
     });
 
 app.put('/ekosim/putCompanyParameter/:myCountry',
-    authMiddleware ? authMiddleware.verifyToken() : (req, res, next) => next(),
-    authMiddleware ? authMiddleware.requireCountryAccess() : (req, res, next) => next(),
     authMiddleware ? authMiddleware.requireWriteAccess() : (req, res, next) => next(),
     async function (req, res) {
 
@@ -165,11 +169,10 @@ app.put('/ekosim/putCompanyParameter/:myCountry',
 
 
 app.get('/ekosim/read/:myCountry',
-    authMiddleware ? authMiddleware.optionalAuth() : (req, res, next) => next(),
     (req, res, next) => {
         var myCountry = req.params.myCountry;
 
-        // Check access if user is authenticated
+        // Authentication is required by the /ekosim mount above.
         if (req.user && authMiddleware) {
             authMiddleware.userService.checkUserCountryAccess(req.user.id, myCountry)
                 .then(access => {
