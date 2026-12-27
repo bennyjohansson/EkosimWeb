@@ -126,7 +126,7 @@ async function handleLogin() {
     setTimeout(() => {
       const redirect = router.currentRoute.value.query.redirect as string
       // Redirect to dashboard first, then user can select country
-      router.push(redirect || '/dashboard')
+      router.push(redirect || '/')
     }, 1000)
     
   } catch (err: any) {
@@ -168,7 +168,7 @@ const handleRegister = async () => {
       setTimeout(async () => {
         await store.login(email.value, password.value)
         // Redirect to dashboard where user can select a country
-        router.push('/dashboard')
+        router.push('/')
       }, 1500)
       
     } else {
