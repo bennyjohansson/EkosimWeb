@@ -8,8 +8,9 @@ const UserService = require('../services/UserService');
 const { sessionToken } = require('../config/session');
 
 class AuthMiddleware {
-  constructor(authConfig) {
+  constructor(authConfig, activity = null) {
     this.authConfig = authConfig;
+    this.activity = activity;
     this.userService = new UserService(authConfig);
   }
 
@@ -50,6 +51,7 @@ class AuthMiddleware {
 
         // Attach user to request
         req.user = user;
+        this.activity?.used();
         next();
       } catch (error) {
         if (error.message === 'User not found') {

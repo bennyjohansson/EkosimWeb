@@ -25,8 +25,11 @@ app.get('/health', (req, res) => {
 });
 
 const { createPool, createSimulationWriter } = require('./DBConnection');
+const { createActivity } = require('./services/ActivityService');
 const { registerSimulationWrites } = require('./routes/simulationWrites');
 const path = require('path');
+
+const simulationPool = createPool();
 
 // Simulation service for database operations
 const SimulationService = require('./services/SimulationService');
@@ -56,7 +59,9 @@ let authMiddleware = null;
 console.log('🔐 Initializing authentication system...');
 try {
     validateAuthConfig();
-    authMiddleware = new AuthMiddleware(authConfig);
+    const activity = createActivity(simulationPool);
+    activity.prepare();
+    authMiddleware = new AuthMiddleware(authConfig, activity);
     console.log('✅ Auth middleware initialized');
 } catch (error) {
     console.error('❌ Failed to initialize authentication:', error.message);
@@ -112,7 +117,7 @@ app.use('/api/simulation', SimulationAccess.requireAuthentication(authMiddleware
 app.use('/api/simulation', SimulationAccess.requireCountryAccess(authMiddleware));
 
 registerSimulationWrites(app, {
-    writer: createSimulationWriter(createPool()),
+    writer: createSimulationWriter(simulationPool),
     requireWriteAccess: authMiddleware.requireWriteAccess()
 });
 
