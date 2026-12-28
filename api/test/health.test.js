@@ -17,7 +17,8 @@ test('readiness reflects database availability', async () => {
 
 test('freshness handles startup, resets, and a stale city', async () => {
   let rows = [];
-  const handlers = createHealthHandlers({ query: async () => ({ rows }) }, 120);
+  let activity = [];
+  const handlers = createHealthHandlers({ query: async sql => ({ rows: sql.includes('simulation_activity') ? activity : rows }) }, 120);
   assert.equal((await invoke(handlers.simulation)).body.status, 'starting');
   rows = [{ city_name: 'Bennyland', cycle: 99, age_seconds: 2 }];
   assert.equal((await invoke(handlers.simulation)).code, 200);
@@ -27,4 +28,10 @@ test('freshness handles startup, resets, and a stale city', async () => {
   assert.equal((await invoke(handlers.simulation)).code, 503);
   rows[1].age_seconds = null;
   assert.equal((await invoke(handlers.simulation)).code, 503);
+  activity = [{ paused: true }];
+  let result = await invoke(handlers.simulation);
+  assert.deepEqual([result.code, result.body.status], [200, 'paused']);
+  activity = [{ paused: false }];
+  result = await invoke(handlers.simulation);
+  assert.deepEqual([result.code, result.body.status], [200, 'resuming']);
 });
