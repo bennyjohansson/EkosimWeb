@@ -9,7 +9,7 @@ class TestUserService {
   generateToken(user, tenant) {
     assert.equal(user.role, 'user');
     assert.equal(tenant, 'app-tenant');
-    return 'synthetic-test-token';
+    return require('jsonwebtoken').sign({}, 'synthetic', { expiresIn: 60 });
   }
 }
 require.cache[servicePath] = { id: servicePath, filename: servicePath, loaded: true, exports: TestUserService };
@@ -19,7 +19,7 @@ test('public registration rejects privilege and tenant injection before creating
   const app = express();
   app.use('/auth', new AuthRoutes({
     database: { defaultTenantId: 'app-tenant' },
-    security: { rateLimit: { windowMs: 60000, maxRequests: 100 } }
+    security: { corsOrigin: 'https://ekosim.example.test', rateLimit: { windowMs: 60000, maxRequests: 100 } }
   }).router);
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));

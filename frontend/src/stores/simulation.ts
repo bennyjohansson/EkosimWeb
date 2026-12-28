@@ -712,7 +712,7 @@ export const useSimulationStore = defineStore('simulation', () => {
       const { authService } = await import('@/services/authService')
       
       // Logout and clear auth data
-      authService.logout()
+      await authService.logout()
       user.value = null
       
       // Stop data polling
