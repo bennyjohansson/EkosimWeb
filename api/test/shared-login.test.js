@@ -5,6 +5,8 @@ const jwt = require('jsonwebtoken');
 const express = require('express');
 
 process.env.DATABASE_TYPE = 'postgresql';
+// Log output from a test file can corrupt the Node 22 test runner's own messages and fail the run.
+for (const method of ['log', 'warn', 'error']) console[method] = () => {};
 const AuthRoutes = require('../routes/auth');
 const { createSharedLogin } = require('../config/sharedLogin');
 
