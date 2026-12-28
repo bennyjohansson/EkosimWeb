@@ -1,6 +1,6 @@
 /**
  * Authentication Service for Modern EkoSim Frontend
- * Integrates with JWT-based backend authentication system
+ * The session itself is an HttpOnly cookie set by the API
  */
 
 import type { User, AuthCredentials, AuthResponse } from '@/types/simulation'
@@ -8,25 +8,21 @@ import type { User, AuthCredentials, AuthResponse } from '@/types/simulation'
 export interface AuthConfig {
   baseURL: string
   apiPath: string
-  tokenKey: string
-  userKey: string
 }
 
 export class AuthService {
   private config: AuthConfig
-  private token: string | null = null
   private user: User | null = null
 
   constructor(config?: Partial<AuthConfig>) {
     this.config = {
       baseURL: import.meta.env.BASE_URL.replace(/\/$/, ''),
       apiPath: '/api/auth',
-      tokenKey: 'ekosim_auth_token',
-      userKey: 'ekosim_auth_user',
       ...config
     }
-    
-    this.loadFromStorage()
+    // Sessions used to be kept here, readable by any script.
+    localStorage.removeItem('ekosim_auth_token')
+    localStorage.removeItem('ekosim_auth_user')
   }
 
   /**
@@ -43,8 +39,8 @@ export class AuthService {
       const data = await response.json()
 
       if (data.success) {
-        this.setAuthData(data.data.token, data.data.user)
-        return { success: true, user: data.data.user, token: data.data.token }
+        this.user = data.data.user
+        return { success: true, user: data.data.user }
       } else {
         return { success: false, error: data.error }
       }
@@ -70,8 +66,8 @@ export class AuthService {
       const data = await response.json()
 
       if (data.success) {
-        this.setAuthData(data.data.token, data.data.user)
-        return { success: true, user: data.data.user, token: data.data.token }
+        this.user = data.data.user
+        return { success: true, user: data.data.user }
       } else {
         return { success: false, error: data.error }
       }
@@ -83,30 +79,44 @@ export class AuthService {
     }
   }
 
-  /**
-   * Sign in with a token from the shared login. `password` connects an existing EkoSim account.
-   */
-  async sharedLogin(accessToken: string, password?: string): Promise<AuthResponse> {
+  /** Whether to offer Google. Any failure counts as no. */
+  async isGoogleAvailable(): Promise<boolean> {
     try {
-      const response = await fetch(`${this.config.baseURL}${this.config.apiPath}/shared-login`, {
+      const response = await fetch(`${this.config.baseURL}${this.config.apiPath}/shared-login`)
+      return response.ok && (await response.json()).data?.enabled === true
+    } catch {
+      return false
+    }
+  }
+
+  /** Leaves the page for Google. The API brings the user back to `redirect`, signed in. */
+  startGoogleLogin(redirect: string): void {
+    const query = new URLSearchParams({ redirect })
+    window.location.assign(`${this.config.baseURL}${this.config.apiPath}/google?${query}`)
+  }
+
+  /** Connects the Google login that just returned to the existing account with this password. */
+  async linkGoogle(password: string): Promise<{ redirect?: string; error?: string }> {
+    try {
+      const response = await fetch(`${this.config.baseURL}${this.config.apiPath}/google/link`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accessToken, password })
+        body: JSON.stringify({ password })
       })
       const data = await response.json()
-      if (!data.success) return { success: false, error: data.error, code: data.code }
-      this.setAuthData(data.data.token, data.data.user)
-      return { success: true, user: data.data.user, token: data.data.token }
+      return data.success ? { redirect: data.data.redirect } : { error: data.error }
     } catch {
-      return { success: false, error: 'Could not connect. Please try again.' }
+      return { error: 'Could not connect. Please try again.' }
     }
   }
 
   /**
-   * Logout user
+   * Logout user. Throws if the API could not end the session.
    */
-  logout(): void {
-    this.clearAuthData()
+  async logout(): Promise<void> {
+    const response = await fetch(`${this.config.baseURL}${this.config.apiPath}/logout`, { method: 'POST' })
+    if (!response.ok) throw new Error('Could not sign out. Please try again.')
+    this.user = null
   }
 
   /**
@@ -116,80 +126,15 @@ export class AuthService {
     return this.user
   }
 
-  /**
-   * Check if authenticated
-   */
-  isAuthenticated(): boolean {
-    return !!(this.token && this.user)
-  }
-
+  /** The session is a cookie that scripts cannot read, so only the API knows whether it is valid. */
   async restoreSession(): Promise<User | null> {
-    if (!this.token || !this.user) { this.clearAuthData(); return null }
     try {
-      const response = await fetch(`${this.config.baseURL}${this.config.apiPath}/profile`, {
-        headers: this.getAuthHeaders()
-      })
-      if (!response.ok) { this.clearAuthData(); return null }
-      const result = await response.json()
-      if (!result.success || !result.data?.user) { this.clearAuthData(); return null }
-      this.user = result.data.user
-      localStorage.setItem(this.config.userKey, JSON.stringify(this.user))
-      return this.user
+      const response = await fetch(`${this.config.baseURL}${this.config.apiPath}/profile`)
+      this.user = response.ok ? (await response.json()).data?.user ?? null : null
     } catch {
-      return null // retain credentials during transient network failure, but do not authenticate this load
+      this.user = null
     }
-  }
-
-  /**
-   * Get auth token
-   */
-  getToken(): string | null {
-    return this.token
-  }
-
-  /**
-   * Get auth headers for API requests
-   */
-  getAuthHeaders(): Record<string, string> {
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json'
-    }
-
-    if (this.token) {
-      headers['Authorization'] = `Bearer ${this.token}`
-    }
-
-    return headers
-  }
-
-  /**
-   * Private methods
-   */
-  private setAuthData(token: string, user: User): void {
-    this.token = token
-    this.user = user
-    localStorage.setItem(this.config.tokenKey, token)
-    localStorage.setItem(this.config.userKey, JSON.stringify(user))
-  }
-
-  private clearAuthData(): void {
-    this.token = null
-    this.user = null
-    localStorage.removeItem(this.config.tokenKey)
-    localStorage.removeItem(this.config.userKey)
-  }
-
-  private loadFromStorage(): void {
-    this.token = localStorage.getItem(this.config.tokenKey)
-    const storedUser = localStorage.getItem(this.config.userKey)
-    
-    if (storedUser) {
-      try {
-        this.user = JSON.parse(storedUser)
-      } catch {
-        this.clearAuthData()
-      }
-    }
+    return this.user
   }
 }
 

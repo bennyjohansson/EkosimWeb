@@ -50,8 +50,8 @@ onMounted(async () => {
   await store.initializeAuth()
 })
 
-function handleLogout() {
-  store.logout()
+async function handleLogout() {
+  await store.logout()
   router.push('/login')
 }
 </script>

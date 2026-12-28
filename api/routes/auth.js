@@ -6,7 +6,12 @@
 const express = require('express');
 const { rateLimit } = require('express-rate-limit');
 const UserService = require('../services/UserService');
+const jwt = require('jsonwebtoken');
 const { createSharedLogin } = require('../config/sharedLogin');
+const { readCookie, cookieOptions, setSession, clearSession, sessionToken } = require('../config/session');
+
+const LOGIN_STATE_COOKIE = 'ekosim_login';
+const LOGIN_STATE_MS = 10 * 60 * 1000;
 
 class AuthRoutes {
   constructor(authConfig, sharedLogin = createSharedLogin()) {
@@ -93,8 +98,7 @@ class AuthRoutes {
           tenantId
         });
 
-        // Generate JWT token
-        const token = this.userService.generateToken(user, tenantId);
+        setSession(res, this.authConfig, this.userService.generateToken(user, tenantId));
 
         res.status(201).json({
           success: true,
@@ -106,8 +110,7 @@ class AuthRoutes {
               email: user.email,
               level: user.level,
               createdAt: user.createdAt
-            },
-            token
+            }
           }
         });
 
@@ -157,8 +160,7 @@ class AuthRoutes {
         // Authenticate user
         const user = await this.userService.authenticateUser(email, password, tenantId);
 
-        // Generate JWT token
-        const token = this.userService.generateToken(user, tenantId);
+        setSession(res, this.authConfig, this.userService.generateToken(user, tenantId));
 
         res.json({
           success: true,
@@ -171,8 +173,7 @@ class AuthRoutes {
               level: user.level,
               createdAt: user.createdAt,
               lastLoginAt: user.lastLoginAt
-            },
-            token
+            }
           }
         });
 
@@ -189,61 +190,75 @@ class AuthRoutes {
       }
     });
 
-    // GET /api/auth/shared-login - Public settings the login page needs
-    this.router.get('/shared-login', (req, res) => {
-      const { url, publishableKey } = this.sharedLogin || {};
-      res.json({ success: true, data: this.sharedLogin ? { enabled: true, url, publishableKey } : { enabled: false } });
+    // POST /api/auth/logout - End the browser session
+    this.router.post('/logout', (req, res) => {
+      clearSession(res, this.authConfig);
+      res.json({ success: true });
     });
 
-    // POST /api/auth/shared-login - Exchange a verified shared login for an EkoSim token
-    this.router.post('/shared-login', async (req, res) => {
-      if (!this.sharedLogin) {
-        return res.status(404).json({ success: false, error: 'Shared login is not available' });
-      }
-      const { accessToken, password } = req.body;
+    // GET /api/auth/shared-login - Whether the login page should offer Google
+    this.router.get('/shared-login', (req, res) => {
+      res.json({ success: true, data: { enabled: this.sharedLogin !== null } });
+    });
+
+    this.router.use('/google', (req, res, next) => {
+      res.set('Cache-Control', 'no-store');
+      if (this.sharedLogin) return next();
+      res.status(404).json({ success: false, error: 'Shared login is not available' });
+    });
+
+    // GET /api/auth/google - Leave for Google. ?redirect= is the EkoSim page to open afterwards.
+    this.router.get('/google', (req, res) => {
+      const { url, verifier } = this.sharedLogin.start();
+      const { redirect } = req.query;
+      this.setLoginState(res, {
+        verifier,
+        redirect: typeof redirect === 'string' && redirect.startsWith('/') ? redirect.slice(0, 500) : '/'
+      });
+      res.redirect(url);
+    });
+
+    // GET /api/auth/google/callback - Return from Google
+    this.router.get('/google/callback', async (req, res) => {
+      const { baseUrl } = this.sharedLogin;
+      const { verifier, redirect } = this.readLoginState(req);
+      const { code } = req.query;
+      this.clearLoginState(res);
+      if (!verifier || typeof code !== 'string') return res.redirect(`${baseUrl}/login?error=google`);
       let identity;
       try {
-        identity = this.sharedLogin.verify(accessToken);
-      } catch (error) {
-        console.warn('Shared login rejected:', error.message);
-        return res.status(401).json({ success: false, error: 'Sign-in could not be verified. Please try again.' });
-      }
-      try {
-        const tenantId = this.authConfig.database.defaultTenantId;
-        const user = await this.userService.loginWithIdentity(
-          identity, typeof password === 'string' ? password : '', tenantId
-        );
-        res.json({
-          success: true,
-          message: 'Login successful',
-          data: {
-            user: {
-              id: user.id,
-              username: user.username,
-              email: user.email,
-              level: user.level,
-              createdAt: user.createdAt,
-              lastLoginAt: user.lastLoginAt
-            },
-            token: this.userService.generateToken(user, tenantId)
-          }
-        });
+        identity = await this.sharedLogin.exchange(code, verifier);
+        await this.finishSharedLogin(res, identity, '');
+        res.redirect(baseUrl + redirect);
       } catch (error) {
         if (error.code === 'LINK_REQUIRED') {
-          return res.status(409).json({
-            success: false,
-            code: error.code,
-            error: 'An EkoSim account already uses this email. Enter its password once to connect it.'
-          });
+          this.setLoginState(res, { identity, redirect });
+          return res.redirect(`${baseUrl}/login?link=google`);
         }
-        if (error.code === 'INVALID_PASSWORD' || error.code === 'INACTIVE') {
-          return res.status(403).json({
-            success: false,
-            code: error.code,
-            error: error.code === 'INACTIVE' ? 'This account is not active.' : 'Wrong password for the existing EkoSim account.'
-          });
+        console.warn('Shared login failed:', error.message);
+        res.redirect(`${baseUrl}/login?error=google`);
+      }
+    });
+
+    // POST /api/auth/google/link - Connect Google to an existing account by confirming its password
+    this.router.post('/google/link', async (req, res) => {
+      const { identity, redirect } = this.readLoginState(req);
+      const { password } = req.body;
+      if (!identity) {
+        return res.status(401).json({ success: false, error: 'This took too long. Please continue with Google again.' });
+      }
+      if (typeof password !== 'string' || !password) {
+        return res.status(400).json({ success: false, error: 'Enter your EkoSim password.' });
+      }
+      try {
+        const user = await this.finishSharedLogin(res, identity, password);
+        this.clearLoginState(res);
+        res.json({ success: true, data: { user, redirect } });
+      } catch (error) {
+        if (error.code === 'INVALID_PASSWORD') {
+          return res.status(403).json({ success: false, error: 'Wrong password for the existing EkoSim account.' });
         }
-        console.error('Shared login error:', error.message);
+        console.error('Shared login link failed:', error.message);
         res.status(500).json({ success: false, error: 'Sign-in failed. Please try again.' });
       }
     });
@@ -353,12 +368,43 @@ class AuthRoutes {
     });
   }
 
+  /** Signs the user in, or throws an error whose code says what is missing. */
+  async finishSharedLogin(res, identity, password) {
+    const tenantId = this.authConfig.database.defaultTenantId;
+    const user = await this.userService.loginWithIdentity(identity, password, tenantId);
+    setSession(res, this.authConfig, this.userService.generateToken(user, tenantId));
+    const { id, username, email, level, createdAt, lastLoginAt } = user;
+    return { id, username, email, level, createdAt, lastLoginAt };
+  }
+
+  /** What the API must remember between the steps of a Google login, signed with its own key. */
+  setLoginState(res, state) {
+    const value = jwt.sign(state, this.loginStateKey(), { expiresIn: LOGIN_STATE_MS / 1000 });
+    res.cookie(LOGIN_STATE_COOKIE, value, cookieOptions(this.authConfig, LOGIN_STATE_MS));
+  }
+
+  readLoginState(req) {
+    try {
+      return jwt.verify(readCookie(req, LOGIN_STATE_COOKIE), this.loginStateKey(), { algorithms: ['HS256'] });
+    } catch {
+      return {};
+    }
+  }
+
+  clearLoginState(res) {
+    const { maxAge, ...options } = cookieOptions(this.authConfig);
+    res.clearCookie(LOGIN_STATE_COOKIE, options);
+  }
+
+  loginStateKey() {
+    return `${this.authConfig.jwt.secret}:google-login`;
+  }
+
   /**
    * JWT authentication middleware
    */
   authenticateToken(req, res, next) {
-    const authHeader = req.headers['authorization'];
-    const token = authHeader && authHeader.split(' ')[1]; // Bearer TOKEN
+    const token = sessionToken(req, this.authConfig);
 
     if (!token) {
       return res.status(401).json({

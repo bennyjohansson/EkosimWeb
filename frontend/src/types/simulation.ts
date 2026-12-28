@@ -62,10 +62,8 @@ export interface RegisterCredentials {
 
 export interface AuthResponse {
   success: boolean
-  token?: string
   user?: User
   error?: string
-  code?: string
 }
 
 export interface GameSession {

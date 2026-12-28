@@ -13,7 +13,7 @@
       <p v-if="error" class="login-message" role="alert">{{ error }}</p>
 
       <!-- The Google email already has an EkoSim account: confirm its password once -->
-      <form v-if="linkToken" class="login-form" @submit.prevent="connectAccount">
+      <form v-if="linking" class="login-form" @submit.prevent="connectAccount">
         <p class="login-lead">
           An EkoSim account already uses this email. Enter its password once to connect it to Google.
         </p>
@@ -77,7 +77,6 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useSimulationStore } from '@/stores/simulation'
 import { authService } from '@/services/authService'
-import { finishGoogleLogin, isGoogleAvailable, startGoogleLogin, takeRedirect } from '@/services/sharedLogin'
 
 const router = useRouter()
 const route = useRoute()
@@ -90,10 +89,10 @@ const username = ref('')
 const isLoading = ref(false)
 const error = ref('')
 const google = ref(false)
-const linkToken = ref('')
+const linking = ref(false)
 
 const title = computed(() => {
-  if (linkToken.value) return 'Connect your EkoSim account'
+  if (linking.value) return 'Connect your EkoSim account'
   return isRegistering.value ? 'Create your EkoSim account' : 'Sign in to EkoSim'
 })
 
@@ -106,7 +105,6 @@ async function attempt(step: () => Promise<void>) {
   } catch (err) {
     error.value = err instanceof Error && err.message ? err.message : 'Sign-in failed. Please try again.'
   } finally {
-    // Also after leaving for Google: the browser may restore this page if the user goes back.
     isLoading.value = false
   }
 }
@@ -145,42 +143,27 @@ const handleRegister = () =>
     await openApp(requestedPage())
   })
 
-const continueWithGoogle = () => attempt(() => startGoogleLogin(requestedPage()))
+const continueWithGoogle = () => authService.startGoogleLogin(requestedPage())
 
-async function signInWithToken(token: string, accountPassword?: string) {
-  const result = await authService.sharedLogin(token, accountPassword)
-  if (result.success) {
-    linkToken.value = ''
-    await openApp(takeRedirect())
-  } else if (result.code === 'LINK_REQUIRED') {
-    linkToken.value = token
-    password.value = ''
-  } else {
-    throw new Error(result.error)
-  }
-}
-
-const connectAccount = () => attempt(() => signInWithToken(linkToken.value, password.value))
+const connectAccount = () =>
+  attempt(async () => {
+    const { redirect, error: problem } = await authService.linkGoogle(password.value)
+    if (!redirect) throw new Error(problem)
+    await openApp(redirect)
+  })
 
 function cancelConnect() {
-  linkToken.value = ''
+  linking.value = false
   password.value = ''
   error.value = ''
 }
 
-onMounted(async () => {
-  void isGoogleAvailable().then((available) => (google.value = available))
+onMounted(() => {
+  void authService.isGoogleAvailable().then((available) => (google.value = available))
 
-  // Returning from Google: ?code=… on success, ?error=… (or #error=…) otherwise.
-  const { code } = route.query
-  const failed = 'error' in route.query || new URLSearchParams(route.hash.slice(1)).has('error')
-  if (!code && !failed) return
-  await router.replace({ name: 'Login' })
-  if (typeof code === 'string') {
-    await attempt(async () => signInWithToken(await finishGoogleLogin(code)))
-  } else {
-    error.value = 'Sign-in was not completed. Please try again.'
-  }
+  // The API returns here from Google when something more is needed.
+  linking.value = route.query.link === 'google'
+  if (route.query.error) error.value = 'Sign-in was not completed. Please try again.'
 })
 </script>
 

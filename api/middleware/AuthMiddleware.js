@@ -5,6 +5,7 @@
 
 const jwt = require('jsonwebtoken');
 const UserService = require('../services/UserService');
+const { sessionToken } = require('../config/session');
 
 class AuthMiddleware {
   constructor(authConfig) {
@@ -18,18 +19,14 @@ class AuthMiddleware {
   verifyToken() {
     return async (req, res, next) => {
       try {
-        const authHeader = req.headers.authorization;
-        
-        if (!authHeader) {
+        const token = sessionToken(req, this.authConfig);
+
+        if (!token) {
           return res.status(401).json({
             success: false,
             error: 'No authorization token provided'
           });
         }
-
-        const token = authHeader.startsWith('Bearer ') 
-          ? authHeader.slice(7) 
-          : authHeader;
 
         let decoded;
         try {
@@ -177,13 +174,9 @@ class AuthMiddleware {
   optionalAuth() {
     return async (req, res, next) => {
       try {
-        const authHeader = req.headers.authorization;
-        
-        if (authHeader) {
-          const token = authHeader.startsWith('Bearer ') 
-            ? authHeader.slice(7) 
-            : authHeader;
+        const token = sessionToken(req, this.authConfig);
 
+        if (token) {
           try {
             const decoded = jwt.verify(token, this.authConfig.jwt.secret);
             const user = await this.userService.getUserById(decoded.userId);

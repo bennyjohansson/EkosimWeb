@@ -210,7 +210,7 @@ Set `TRUSTED_PROXY_HOPS` to the number of proxies in front of the API that add t
 
 ## Shared Google login (optional)
 
-The API offers "Continue with Google" when all three values are set. They are public values from the
+The API offers "Continue with Google" when these values are set. They are public values from the
 Supabase project that handles the login; no secret is needed.
 
 - `SHARED_LOGIN_URL`: the project address, for example `https://<project-ref>.supabase.co`.
@@ -218,6 +218,16 @@ Supabase project that handles the login; no secret is needed.
 - `SHARED_LOGIN_JWKS`: the content of `<url>/auth/v1/.well-known/jwks.json`. The API runs without
   internet access, so update this if the project rotates its signing key. Password login still works
   if it is out of date.
+- `PUBLIC_BASE_URL`: the public address of EkoSim without a final slash.
+- `SHARED_LOGIN_TOKEN_URL` (optional): the only address the API uses to exchange a login code, for a
+  network where it cannot reach the project directly.
 
-The project must allow `https://<host><base path>login` as a redirect URL. EkoSim keeps its own users,
-roles and tokens. An existing account is connected by entering its password once.
+The project must allow `<PUBLIC_BASE_URL>/api/auth/google/callback` as a redirect URL. The API does the
+exchange, so no Supabase token reaches the browser. EkoSim keeps its own users, roles and sessions. An
+existing account is connected by entering its password once.
+
+## Sessions
+
+Browsers get the session in an HttpOnly cookie for this host only. Requests that change data with the
+cookie must come from `CORS_ORIGIN`. Scripts can send the same token as `Authorization: Bearer`; it is
+the value of the `ekosim_session` cookie set at login. Proxies must pass `Cookie` and `Set-Cookie`.
