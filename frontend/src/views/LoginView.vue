@@ -1,354 +1,353 @@
 <template>
-  <div class="login-view">
-    <div class="login-container">
-      <div class="login-card">
-        <h1>🏦 EkoSim {{ isRegistering ? 'Register' : 'Login' }}</h1>
-        <p class="login-subtitle">{{ isRegistering ? 'Create your Economic Simulation account' : 'Access the Economic Simulation Dashboard' }}</p>
-        
-        <form @submit.prevent="isRegistering ? handleRegister() : handleLogin()" class="login-form">
-          <!-- Registration-only fields -->
-          <div v-if="isRegistering" class="form-group">
-            <label for="username">Username</label>
+  <div class="login-page">
+    <a class="login-back" href="https://bennyjohansson.dev">← All apps</a>
+    <div class="login-card">
+      <svg class="login-icon" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="3" /><circle cx="6" cy="8" r="2" /><circle cx="26" cy="8" r="2" />
+        <circle cx="6" cy="25" r="2" /><circle cx="26" cy="25" r="2" />
+        <path d="m7.6 9.3 6 4.7M24.4 9.3l-6 4.7M7.5 23.6l6.2-5.5M24.5 23.6l-6.2-5.5" />
+      </svg>
+      <h1>{{ title }}</h1>
+      <p class="login-lead">A simulated economy you can watch and adjust.</p>
+
+      <p v-if="error" class="login-message" role="alert">{{ error }}</p>
+
+      <!-- The Google email already has an EkoSim account: confirm its password once -->
+      <form v-if="linkToken" class="login-form" @submit.prevent="connectAccount">
+        <p class="login-lead">
+          An EkoSim account already uses this email. Enter its password once to connect it to Google.
+        </p>
+        <label>
+          EkoSim password
+          <input v-model="password" type="password" autocomplete="current-password" required />
+        </label>
+        <button class="login-button" type="submit" :disabled="isLoading">
+          {{ isLoading ? 'Please wait…' : 'Connect and sign in' }}
+        </button>
+        <button class="login-link" type="button" :disabled="isLoading" @click="cancelConnect">Cancel</button>
+      </form>
+
+      <template v-else>
+        <template v-if="google">
+          <button class="login-button login-google" type="button" :disabled="isLoading" @click="continueWithGoogle">
+            <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
+              <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z" />
+              <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.26c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z" />
+              <path fill="#FBBC05" d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332z" />
+              <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 7.29C4.672 5.163 6.656 3.58 9 3.58z" />
+            </svg>
+            Continue with Google
+          </button>
+          <div class="login-or">or use email</div>
+        </template>
+
+        <form class="login-form" @submit.prevent="isRegistering ? handleRegister() : handleLogin()">
+          <label v-if="isRegistering">
+            Username
+            <input v-model="username" type="text" autocomplete="username" required />
+          </label>
+          <label>
+            Email
+            <input v-model="email" type="email" autocomplete="email" required />
+          </label>
+          <label>
+            Password
             <input
-              id="username"
-              v-model="username"
-              type="text"
-              class="form-input"
-              placeholder="Enter your username"
+              v-model="password"
+              type="password"
+              :autocomplete="isRegistering ? 'new-password' : 'current-password'"
+              :minlength="isRegistering ? 6 : undefined"
               required
             />
-          </div>
-
-          <div class="form-group">
-            <label for="email">Email</label>
-            <input 
-              id="email"
-              v-model="email" 
-              type="email" 
-              required 
-              class="form-input"
-              placeholder="Enter your email"
-            />
-          </div>
-          
-          <div class="form-group">
-            <label for="password">Password</label>
-            <input 
-              id="password"
-              v-model="password" 
-              type="password" 
-              required 
-              class="form-input"
-              placeholder="Enter your password"
-            />
-          </div>
-          
-          <button 
-            type="submit" 
-            :disabled="isLoading" 
-            class="login-button"
-          >
-            {{ isLoading ? 'Processing...' : (isRegistering ? 'Create Account' : 'Sign In') }}
+          </label>
+          <button class="login-button" type="submit" :disabled="isLoading">
+            {{ isLoading ? 'Please wait…' : isRegistering ? 'Create account' : 'Sign in' }}
           </button>
         </form>
-        
-        <div v-if="error" class="error-message">
-          {{ error }}
-        </div>
-
-        <div v-if="successMessage" class="success-message">
-          ✅ {{ successMessage }}
-        </div>
-
-        <!-- Toggle between login/register -->
-        <div class="form-toggle">
-          <p v-if="!isRegistering">
-            Need an account? 
-            <button type="button" class="link-button" @click="toggleMode">
-              Register here
-            </button>
-          </p>
-          <p v-else>
-            Already have an account? 
-            <button type="button" class="link-button" @click="toggleMode">
-              Sign in here
-            </button>
-          </p>
-        </div>
-        
-      </div>
+        <button class="login-link" type="button" :disabled="isLoading" @click="toggleMode">
+          {{ isRegistering ? 'I already have an account' : 'Create account' }}
+        </button>
+      </template>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useSimulationStore } from '@/stores/simulation'
+import { authService } from '@/services/authService'
+import { finishGoogleLogin, isGoogleAvailable, startGoogleLogin, takeRedirect } from '@/services/sharedLogin'
 
 const router = useRouter()
+const route = useRoute()
 const store = useSimulationStore()
 
-// Form state
 const isRegistering = ref(false)
 const email = ref('')
 const password = ref('')
 const username = ref('')
 const isLoading = ref(false)
 const error = ref('')
-const successMessage = ref('')
+const google = ref(false)
+const linkToken = ref('')
 
-// Toggle between login and registration
-const toggleMode = () => {
+const title = computed(() => {
+  if (linkToken.value) return 'Connect your EkoSim account'
+  return isRegistering.value ? 'Create your EkoSim account' : 'Sign in to EkoSim'
+})
+
+/** Runs a sign-in step with shared loading and error handling. */
+async function attempt(step: () => Promise<void>) {
+  isLoading.value = true
+  error.value = ''
+  try {
+    await step()
+  } catch (err) {
+    error.value = err instanceof Error && err.message ? err.message : 'Sign-in failed. Please try again.'
+  } finally {
+    // Also after leaving for Google: the browser may restore this page if the user goes back.
+    isLoading.value = false
+  }
+}
+
+async function openApp(target: string) {
+  await store.initializeAuth()
+  if (!store.isAuthenticated) throw new Error('Your session could not be verified. Please sign in again.')
+  await router.push(target)
+}
+
+function requestedPage() {
+  return typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+}
+
+function toggleMode() {
   isRegistering.value = !isRegistering.value
   error.value = ''
-  successMessage.value = ''
-  
-  if (isRegistering.value) {
-    // Clear form for registration
-    email.value = ''
-    password.value = ''
-    username.value = ''
-  }
+  password.value = ''
 }
 
-// Handle login
-async function handleLogin() {
-  isLoading.value = true
-  error.value = ''
-  
-  try {
+const handleLogin = () =>
+  attempt(async () => {
     await store.login(email.value, password.value)
-    await store.initializeAuth()
-    if (!store.isAuthenticated) throw new Error('Your session could not be verified. Please sign in again.')
-    successMessage.value = 'Login successful! Redirecting...'
-    
-    setTimeout(() => {
-      const redirect = router.currentRoute.value.query.redirect as string
-      // Redirect to dashboard first, then user can select country
-      router.push(redirect || '/')
-    }, 1000)
-    
-  } catch (err: any) {
-    successMessage.value = ''
-    error.value = err.message || 'Login failed'
-  } finally {
-    isLoading.value = false
-  }
-}
+    await openApp(requestedPage())
+  })
 
-// Handle registration
-const handleRegister = async () => {
-  isLoading.value = true
-  error.value = ''
-  
-  try {
-    // Register user via API (without country assignment)
-    const response = await fetch(`${import.meta.env.BASE_URL}api/auth/register`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        username: username.value,
-        email: email.value,
-        password: password.value,
-        level: 'beginner',
-        role: 'user'
-        // Note: assignedCountry removed - user will select later
-      })
+const handleRegister = () =>
+  attempt(async () => {
+    const result = await authService.register({
+      username: username.value,
+      email: email.value,
+      password: password.value,
+      level: 'beginner'
     })
-    
-    const result = await response.json()
-    
-    if (result.success) {
-      successMessage.value = 'Registration successful! Logging you in...'
-      
-      // Auto-login after successful registration
-      setTimeout(async () => {
-        await store.login(email.value, password.value)
-        // Redirect to dashboard where user can select a country
-        router.push('/')
-      }, 1500)
-      
-    } else {
-      throw new Error(result.error || 'Registration failed')
-    }
-    
-  } catch (error: any) {
-    error.value = error.message || 'Registration failed'
-  } finally {
-    isLoading.value = false
+    if (!result.success) throw new Error(result.error || 'Registration failed')
+    await openApp(requestedPage())
+  })
+
+const continueWithGoogle = () => attempt(() => startGoogleLogin(requestedPage()))
+
+async function signInWithToken(token: string, accountPassword?: string) {
+  const result = await authService.sharedLogin(token, accountPassword)
+  if (result.success) {
+    linkToken.value = ''
+    await openApp(takeRedirect())
+  } else if (result.code === 'LINK_REQUIRED') {
+    linkToken.value = token
+    password.value = ''
+  } else {
+    throw new Error(result.error)
   }
 }
 
+const connectAccount = () => attempt(() => signInWithToken(linkToken.value, password.value))
+
+function cancelConnect() {
+  linkToken.value = ''
+  password.value = ''
+  error.value = ''
+}
+
+onMounted(async () => {
+  void isGoogleAvailable().then((available) => (google.value = available))
+
+  // Returning from Google: ?code=… on success, ?error=… (or #error=…) otherwise.
+  const { code } = route.query
+  const failed = 'error' in route.query || new URLSearchParams(route.hash.slice(1)).has('error')
+  if (!code && !failed) return
+  await router.replace({ name: 'Login' })
+  if (typeof code === 'string') {
+    await attempt(async () => signInWithToken(await finishGoogleLogin(code)))
+  } else {
+    error.value = 'Sign-in was not completed. Please try again.'
+  }
+})
 </script>
 
 <style scoped>
-.login-view {
+/* Shared login look, also used by the owner's other apps. Always dark, like bennyjohansson.dev. */
+.login-page {
+  --login-accent: #c9b06b;
+  --login-line: #292d2a;
+  --login-muted: #a0a69f;
+  color-scheme: dark;
+  box-sizing: border-box;
   min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  padding: 2rem;
+  padding: 1.5rem;
+  background: #101211;
+  color: #eceeea;
+  font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  line-height: 1.5;
 }
-
-.login-container {
-  width: 100%;
-  max-width: 400px;
+.login-page *,
+.login-page *::before,
+.login-page *::after {
+  box-sizing: border-box;
 }
-
+.login-page a,
+.login-link {
+  justify-self: start;
+  color: var(--login-accent);
+}
+.login-page .login-back {
+  color: var(--login-muted);
+  font-size: 0.88rem;
+  text-decoration: none;
+}
+.login-page .login-back:hover {
+  color: inherit;
+}
 .login-card {
-  background: white;
-  border-radius: 12px;
-  padding: 2rem;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
-}
-
-.login-card h1 {
-  text-align: center;
-  color: #2d3748;
-  margin: 0 0 0.5rem 0;
-}
-
-.login-subtitle {
-  text-align: center;
-  color: #718096;
-  margin: 0 0 2rem 0;
-}
-
-.login-form {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-}
-
-.form-group {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.form-group label {
-  font-weight: 500;
-  color: #2d3748;
-}
-
-.form-input {
-  padding: 0.75rem;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
-  font-size: 1rem;
-  transition: border-color 0.2s;
-}
-
-.form-input:focus {
-  outline: none;
-  border-color: #667eea;
-  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
-}
-
-.login-button {
-  padding: 0.75rem;
-  background: #667eea;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  font-size: 1rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.2s;
-  margin-top: 0.5rem;
-}
-
-.login-button:hover:not(:disabled) {
-  background: #5a6fd8;
-}
-
-.login-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.error-message {
-  color: #e53e3e;
-  text-align: center;
-  margin-top: 1rem;
-  padding: 0.75rem;
-  background: #fed7d7;
-  border-radius: 6px;
-}
-
-.demo-section {
-  margin-top: 1.5rem;
-}
-
-.divider {
-  border: none;
-  height: 1px;
-  background: #e2e8f0;
-  margin: 1rem 0;
-}
-
-.demo-text {
-  text-align: center;
-  color: #718096;
-  font-size: 0.875rem;
-  margin: 0 0 0.5rem 0;
-}
-
-.demo-button {
   width: 100%;
-  padding: 0.75rem;
-  background: #48bb78;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  font-size: 0.875rem;
-  cursor: pointer;
-  transition: background 0.2s;
+  max-width: 22rem;
+  margin: clamp(2rem, 9vh, 6rem) auto 2rem;
 }
-
-.demo-button:hover {
-  background: #38a169;
+.login-icon {
+  width: 36px;
+  height: 36px;
+  fill: none;
+  stroke: var(--login-accent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-
-.form-toggle {
-  text-align: center;
-  margin-top: 1.5rem;
-  padding-top: 1rem;
-  border-top: 1px solid #e2e8f0;
-}
-
-.form-toggle p {
-  color: #718096;
+.login-card h1 {
   margin: 0;
-  font-size: 0.9rem;
+  color: inherit;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
-
-.link-button {
-  background: none;
-  border: none;
-  color: #667eea;
+.login-lead {
+  margin: -0.5rem 0 0.5rem;
+  color: var(--login-muted);
+}
+.login-form {
+  display: grid;
+  gap: 1rem;
+}
+.login-form label {
+  display: grid;
+  gap: 0.35rem;
+  font-size: 0.92rem;
+}
+.login-form input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 0.8rem;
+  border: 1px solid #6a716b;
+  border-radius: 10px;
+  background: #171a18;
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+}
+.login-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: var(--login-accent);
+  color: #101211;
+  font: inherit;
+  font-weight: 600;
   cursor: pointer;
+}
+.login-button:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.login-google {
+  border-color: #8e918f;
+  background: #131314;
+  color: #e3e3e3;
+  font-weight: 500;
+}
+.login-google:hover:not(:disabled) {
+  background: #232527;
+  filter: none;
+}
+.login-page button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.login-page :is(a, button, input):focus-visible {
+  outline: 2px solid var(--login-accent);
+  outline-offset: 2px;
+}
+.login-or {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  color: var(--login-muted);
+  font-size: 0.85rem;
+}
+.login-or::before,
+.login-or::after {
+  flex: 1;
+  height: 1px;
+  background: var(--login-line);
+  content: '';
+}
+.login-link {
+  justify-self: start;
+  align-self: flex-start;
+  padding: 0.25rem 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.login-link:hover {
   text-decoration: underline;
-  font-size: inherit;
-  font-weight: 500;
 }
-
-.link-button:hover {
-  color: #5a6fd8;
+.login-message {
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid #3f6349;
+  border-radius: 10px;
+  background: #16211a;
+  color: #b9dfc4;
+  font-size: 0.92rem;
 }
-
-.success-message {
-  color: #38a169;
-  text-align: center;
-  margin-top: 1rem;
-  padding: 0.75rem;
-  background: #f0fff4;
-  border: 1px solid #9ae6b4;
-  border-radius: 6px;
-  font-weight: 500;
+.login-message[role='alert'] {
+  border-color: #7a4038;
+  background: #2a1916;
+  color: #f1b8ad;
 }
 </style>

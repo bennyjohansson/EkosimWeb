@@ -9,6 +9,13 @@ const { v4: uuidv4 } = require('uuid');
 const PostgreSQLUserDatabase = require('../database/PostgreSQLUserDatabase');
 const databaseConfig = require('../config/database');
 
+// Not a bcrypt hash, so no password can ever match it.
+const UNUSABLE_PASSWORD = '!shared-login';
+
+function sharedLoginError(code) {
+  return Object.assign(new Error(code), { code });
+}
+
 class UserService {
   constructor(authConfig) {
     this.authConfig = authConfig;
@@ -283,6 +290,63 @@ class UserService {
         );
       });
     }
+  }
+
+  /**
+   * Sign in with a verified shared-login identity. Creates an ordinary user the first time.
+   *
+   * Local registration does not verify email addresses, so a matching email never opens an existing
+   * account by itself: the caller must also supply that account's EkoSim password, once.
+   */
+  async loginWithIdentity(identity, password, tenantId = 'default') {
+    if (databaseConfig.type !== 'postgresql') throw new Error('Shared login requires PostgreSQL');
+    const { issuer, subject, email, name } = identity;
+    await this.userDb.ensureIdentityTable();
+
+    let user = await this.userDb.getUserByIdentity(issuer, subject, tenantId);
+    if (!user) {
+      const existing = await this.userDb.findUserByEmail(email, tenantId);
+      if (existing) {
+        if (!password) throw sharedLoginError('LINK_REQUIRED');
+        if (!existing.is_active || !bcrypt.compareSync(password, existing.password_hash)) {
+          throw sharedLoginError('INVALID_PASSWORD');
+        }
+        await this.userDb.linkIdentity(existing.id, issuer, subject);
+        user = existing;
+      } else {
+        const base = (name || email.split('@')[0]).trim().slice(0, 60) || 'player';
+        const create = (username) => this.userDb.createUser({
+          username,
+          email,
+          passwordHash: UNUSABLE_PASSWORD,
+          level: 'beginner',
+          role: 'user',
+          assignedCountry: 'Bennyland',
+          tenantId,
+          identity: { issuer, subject }
+        });
+        try {
+          user = await create(base);
+        } catch (error) {
+          if (error.constraint !== 'users_username_key') throw error;
+          user = await create(`${base}-${uuidv4().slice(0, 8)}`);
+        }
+        return { ...user, lastLoginAt: new Date().toISOString() };
+      }
+    }
+    if (!user.is_active) throw sharedLoginError('INACTIVE');
+
+    await this.userDb.updateLastLogin(user.id);
+    return {
+      id: user.id,
+      username: user.username,
+      email: user.email,
+      level: user.level,
+      role: user.role,
+      assignedCountry: user.assigned_country,
+      createdAt: user.created_at,
+      lastLoginAt: new Date().toISOString()
+    };
   }
 
   /**

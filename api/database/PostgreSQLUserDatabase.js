@@ -78,7 +78,7 @@ class PostgreSQLUserDatabase {
   /**
    * Create a new user
    */
-  async createUser({ id, username, email, passwordHash, level = 'beginner', role = 'user', assignedCountry = null, tenantId = 'default' }) {
+  async createUser({ id, username, email, passwordHash, level = 'beginner', role = 'user', assignedCountry = null, tenantId = 'default', identity = null }) {
     const client = await this.pool.connect();
     
     try {
@@ -110,6 +110,13 @@ class PostgreSQLUserDatabase {
           `INSERT INTO user_countries (user_id, country_code, assigned_at)
            VALUES ($1, $2, NOW())`,
           [user.id, assignedCountry]
+        );
+      }
+
+      if (identity) {
+        await client.query(
+          'INSERT INTO user_identities (issuer, subject, user_id) VALUES ($1, $2, $3)',
+          [identity.issuer, identity.subject, user.id]
         );
       }
 
@@ -175,6 +182,58 @@ class PostgreSQLUserDatabase {
     } finally {
       client.release();
     }
+  }
+
+  /**
+   * Create the table that links users to shared-login identities. Runs once per process, on first
+   * use, because existing databases do not rerun the schema files.
+   */
+  ensureIdentityTable() {
+    this.identityTable ??= this.pool.query(`
+      CREATE TABLE IF NOT EXISTS user_identities (
+        issuer TEXT NOT NULL,
+        subject TEXT NOT NULL,
+        user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (issuer, subject)
+      )`).catch((error) => {
+      this.identityTable = undefined;
+      throw error;
+    });
+    return this.identityTable;
+  }
+
+  /**
+   * Get the user linked to a shared-login identity, including inactive users
+   */
+  async getUserByIdentity(issuer, subject, tenantId = 'default') {
+    const result = await this.pool.query(
+      `SELECT u.id, u.username, u.email, u.level, u.role, u.assigned_country, u.created_at, u.is_active
+       FROM user_identities i JOIN users u ON u.id = i.user_id
+       WHERE i.issuer = $1 AND i.subject = $2 AND u.tenant_id = $3`,
+      [issuer, subject, tenantId]
+    );
+    return result.rows[0] || null;
+  }
+
+  /**
+   * Get a user by email regardless of letter case, including inactive users
+   */
+  async findUserByEmail(email, tenantId = 'default') {
+    const result = await this.pool.query(
+      `SELECT id, username, email, password_hash, level, role, assigned_country, created_at, is_active
+       FROM users WHERE lower(email) = lower($1) AND tenant_id = $2
+       ORDER BY created_at LIMIT 1`,
+      [email, tenantId]
+    );
+    return result.rows[0] || null;
+  }
+
+  async linkIdentity(userId, issuer, subject) {
+    await this.pool.query(
+      'INSERT INTO user_identities (issuer, subject, user_id) VALUES ($1, $2, $3)',
+      [issuer, subject, userId]
+    );
   }
 
   /**
