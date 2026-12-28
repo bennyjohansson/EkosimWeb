@@ -203,6 +203,11 @@ Run the signup boundary and readiness regressions with
 - [ekosim](../ekosim/README.md) - C++ simulation engine
 - [EkoSim-Infrastructure](../EkoSim-Infrastructure/README.md) - Docker orchestration
 
+## Proxies
+
+Set `TRUSTED_PROXY_HOPS` to the number of proxies in front of the API that add to `X-Forwarded-For`
+(2 in production: the host's Nginx and the frontend container). The default is 0, for direct access.
+
 ## Shared Google login (optional)
 
 The API offers "Continue with Google" when all three values are set. They are public values from the
