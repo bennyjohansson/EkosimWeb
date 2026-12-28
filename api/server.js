@@ -64,6 +64,10 @@ try {
 }
 
 
+// How many proxies in front of the API add to X-Forwarded-For. With the wrong number, the login
+// limit counts all visitors as one, or trusts an address the visitor made up.
+app.set('trust proxy', Number(process.env.TRUSTED_PROXY_HOPS || 0));
+
 var bodyParser = require('body-parser');
 
 app.use(bodyParser.json());
